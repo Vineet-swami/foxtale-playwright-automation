@@ -1,0 +1,73 @@
+name: Foxtale Hourly QA
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 * * * *"
+
+jobs:
+  hourly-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BASE_URL: https://foxtale.in
+      BROWSER_CHANNEL: chromium
+      HEADLESS: true
+      SLOW_MO: 0
+      VIEWPORT_WIDTH: 1440
+      VIEWPORT_HEIGHT: 900
+      DEFAULT_TIMEOUT_MS: 15000
+      NAVIGATION_TIMEOUT_MS: 30000
+      AUTH_STATE_PATH: auth/foxtale_user.json
+      AUTH_ACCOUNT_PATH: /account
+      AUTH_LOGIN_PATH: /account/login
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Install Playwright browser
+        run: python -m playwright install chromium
+
+      - name: Restore auth session from secret
+        if: ${{ secrets.FOXTALE_AUTH_STATE_B64 != '' }}
+        shell: bash
+        run: |
+          mkdir -p auth
+          echo "${{ secrets.FOXTALE_AUTH_STATE_B64 }}" | base64 --decode > auth/foxtale_user.json
+
+      - name: Run hourly suite
+        shell: bash
+        run: bash scripts/run_hourly_suite.sh
+
+      - name: Publish run summary
+        if: always()
+        shell: bash
+        run: |
+          latest_artifact_dir="$(ls -td artifacts/* 2>/dev/null | head -n 1)"
+          if [[ -n "$latest_artifact_dir" && -f "$latest_artifact_dir/summary.txt" ]]; then
+            cat "$latest_artifact_dir/summary.txt" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No summary.txt found." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload hourly artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: foxtale-hourly-${{ github.run_number }}
+          path: |
+            reports/
+            artifacts/
+          retention-days: 14
+

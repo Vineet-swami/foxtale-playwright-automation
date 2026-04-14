@@ -1,0 +1,1 @@
+0 * * * * cd /Users/vineetswami/Documents/Foxtale_automation && /bin/zsh /Users/vineetswami/Documents/Foxtale_automation/scripts/run_hourly_suite.sh >> /Users/vineetswami/Documents/Foxtale_automation/reports/hourly_cron.log 2>&1

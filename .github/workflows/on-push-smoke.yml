@@ -1,0 +1,64 @@
+name: Foxtale Smoke QA
+
+on:
+  push:
+    branches:
+      - main
+      - master
+      - "codex/**"
+  pull_request:
+
+jobs:
+  smoke-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BASE_URL: https://foxtale.in
+      BROWSER_CHANNEL: chromium
+      HEADLESS: true
+      SLOW_MO: 0
+      VIEWPORT_WIDTH: 1440
+      VIEWPORT_HEIGHT: 900
+      DEFAULT_TIMEOUT_MS: 15000
+      NAVIGATION_TIMEOUT_MS: 30000
+      AUTH_STATE_PATH: auth/foxtale_user.json
+      AUTH_ACCOUNT_PATH: /account
+      AUTH_LOGIN_PATH: /account/login
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Install Playwright browser
+        run: python -m playwright install chromium
+
+      - name: Run smoke suite
+        env:
+          RUN_ARTIFACT_DIR: artifacts/ci_smoke
+        run: |
+          mkdir -p "$RUN_ARTIFACT_DIR"
+          pytest -m smoke \
+            --html=reports/ci_smoke_report.html \
+            --self-contained-html \
+            --junitxml=artifacts/ci_smoke/junit.xml
+
+      - name: Upload smoke artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: foxtale-smoke-${{ github.run_number }}
+          path: |
+            reports/
+            artifacts/
+          retention-days: 14
+
